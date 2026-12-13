@@ -1,7 +1,8 @@
 use std::{
 	collections::HashSet,
 	env,
-	path::{Path, PathBuf}
+	path::{Path, PathBuf},
+	process::Command
 };
 
 use crate::{log, vars};
@@ -23,9 +24,15 @@ pub enum BinariesSource {
 /// otherwise the final binary needs `libc++_shared.so` at run time.
 pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
 	let target_triple = env::var("TARGET").unwrap();
+	let stdlib_override = vars::get_any(vars::CXX_STDLIB).filter(|stdlib| !stdlib.is_empty());
+	// glibc: the C++ runtime is linked statically below instead of by name.
+	let static_stdcxx = stdlib_override.is_none()
+		&& target_triple.contains("linux")
+		&& !target_triple.contains("musl")
+		&& !target_triple.contains("android");
 
-	let cpp_link_stdlib = if let Some(stdlib) = vars::get_any(vars::CXX_STDLIB) {
-		if stdlib.is_empty() { None } else { Some(stdlib) }
+	let cpp_link_stdlib = if let Some(stdlib) = stdlib_override {
+		Some(stdlib)
 	} else if target_triple.contains("msvc") {
 		None
 	} else if target_triple.contains("apple") {
@@ -36,11 +43,17 @@ pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
 		} else {
 			Some("c++_shared".to_string())
 		}
+	} else if static_stdcxx {
+		None
 	} else {
 		Some("stdc++".to_string())
 	};
 	if let Some(cpp_link_stdlib) = cpp_link_stdlib {
 		println!("cargo:rustc-link-lib={cpp_link_stdlib}");
+	}
+
+	if static_stdcxx {
+		link_static_stdcxx();
 	}
 
 	// The NDK splits its static C++ runtime into three archives. `libc++_static`
@@ -77,6 +90,61 @@ pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
 			println!("cargo:rustc-link-lib=webgpu_dawn");
 		}
 	}
+}
+
+/// Links the C++ runtime statically on glibc targets.
+///
+/// ONNX Runtime writes log timestamps through `std::chrono`'s `operator<<`.
+/// GCC 15's libstdc++ implements that operator with `std::format`, so an archive
+/// built against those headers references `GLIBCXX_3.4.36`, a symbol version
+/// only very recent distributions provide. Linking `libstdc++.a` into the binary
+/// removes the run-time dependency on the host's `libstdc++.so.6` altogether, so
+/// the binary is not tied to the C++ runtime version of the distribution. The
+/// archive is still resolvable with older toolchains too, because the static
+/// runtime is taken from the toolchain doing the link, not from the archive.
+fn link_static_stdcxx() {
+	// rustc only accepts a `static=` library that it can find through `-L`, so
+	// ask the configured linker where its `libstdc++.a` lives. `RUSTC_LINKER`
+	// is set by Cargo for build scripts and points at the target linker, which
+	// already knows the right sysroot.
+	let Some(archive) = stdcxx_static_archive() else {
+		log::warning!("libstdc++.a not found; falling back to the shared C++ runtime");
+		println!("cargo:rustc-link-lib=stdc++");
+		return;
+	};
+	let Some(dir) = archive.parent() else {
+		log::warning!("could not determine the directory of {}; falling back to the shared C++ runtime", archive.display());
+		println!("cargo:rustc-link-lib=stdc++");
+		return;
+	};
+
+	log::debug!("linking the C++ runtime statically from {}", dir.display());
+	println!("cargo:rustc-link-search=native={}", dir.display());
+	println!("cargo:rustc-link-lib=static=stdc++");
+}
+
+fn stdcxx_static_archive() -> Option<PathBuf> {
+	let linker = env::var("RUSTC_LINKER")
+		.or_else(|_| env::var("CC"))
+		.unwrap_or_else(|_| "cc".to_string());
+
+	// clang and gcc both understand these; gcc only documents the single-dash
+	// spelling, so try it when the double-dash one produces nothing.
+	for flag in ["--print-file-name=libstdc++.a", "-print-file-name=libstdc++.a"] {
+		let Ok(output) = Command::new(&linker).arg(flag).output() else {
+			continue;
+		};
+		if !output.status.success() {
+			continue;
+		}
+		let candidate = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+		// The driver echoes the name back unchanged when it cannot find it.
+		if candidate.is_absolute() && candidate.is_file() {
+			return Some(candidate);
+		}
+	}
+
+	None
 }
 
 fn add_search_dir<P: AsRef<Path>>(base: P) {

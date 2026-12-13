@@ -206,10 +206,14 @@ To use a different runtime without replacing the file, set
   x64/x86/ARM64, Linux gnu and musl on x86_64/i686/ARMv7/ARM64, and the four
   Android ABIs. None of them is built with `--no-default-features`. macOS and
   other triples are not targets of this project.
-- The Linux gnu archives are linked with `libstdc++`, the musl archives with the
-  musl toolchain's static C++ runtime, and the Android archives with the NDK's
-  `libc++_static` (plus `libc++abi` and `libunwind`). No C++ shared library is
-  needed at run time on any of them.
+- The Linux gnu archives are linked with a static `libstdc++`, the musl archives
+  with the musl toolchain's static C++ runtime, and the Android archives with the
+  NDK's `libc++_static` (plus `libc++abi` and `libunwind`). No C++ shared library
+  is needed at run time on any of them. Static `libstdc++` also frees the glibc
+  binaries from the host's `libstdc++.so.6` version: ONNX Runtime formats log
+  timestamps with `std::chrono`'s `operator<<`, which GCC 15 implements through
+  `std::format` (`GLIBCXX_3.4.36`), so a dynamic link would raise the minimum
+  libstdc++ version far beyond what most distributions ship.
 - ONNX Runtime itself requires NEON on 32-bit ARM, so the
   `armv7-unknown-linux-*-eabi` (soft-float) archives are compiled with
   `-mfloat-abi=softfp` and require NEON hardware. The `eabihf` and Android

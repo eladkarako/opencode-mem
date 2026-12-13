@@ -92,10 +92,12 @@ automatically.
 
 Because they are static archives, the linker copies the needed ORT code into the
 executable. No ONNX Runtime DLL or `.so` is produced or required. On Linux the
-archive is linked together with the C++ standard library of the target:
-`libstdc++` for gnu, the static musl C++ runtime for musl, and the NDK's
-`libc++_static` (plus `libc++abi` and `libunwind`) for Android, so Android
-binaries do not need `libc++_shared.so` either.
+archive is linked together with a **static** C++ runtime: `libstdc++.a` for gnu,
+the musl toolchain's static C++ runtime for musl, and the NDK's `libc++_static`
+(plus `libc++abi` and `libunwind`) for Android. Android binaries therefore do not
+need `libc++_shared.so`, and glibc binaries do not link the host's
+`libstdc++.so.6`, so they are not tied to the C++ runtime version of the
+distribution that builds or runs them.
 
 Three consequences:
 
@@ -123,8 +125,8 @@ ldd target/release/opencode-mem
 
 The Windows list should contain only Windows system DLLs. There must be no
 `onnxruntime.dll`, `vcruntime140.dll` or `msvcp140.dll`. The Linux list must
-not contain `libonnxruntime.so`; `libstdc++.so.6`, `libgcc_s.so.1`, `libm.so.6`
-and `libc.so.6` are normal system libraries for a glibc build.
+not contain `libonnxruntime.so` or `libstdc++.so.6`; `libgcc_s.so.1`, `libm.so.6`
+and `libc.so.6` are the only C/C++ runtime libraries a glibc build needs.
 </details>
 
 <details>

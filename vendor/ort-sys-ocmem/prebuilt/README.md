@@ -53,9 +53,12 @@ Each target uses its own build directory and is configured from scratch, so
 changing a flag always takes effect. `OCMEM_KEEP_BUILD=1` keeps the build trees
 for debugging (but note that a kept tree also keeps the old CMake cache and
 flags). Rust dependencies are linked afterwards by `ort-sys`
-(`build/static_link/mod.rs`): `libstdc++` for glibc, the musl toolchain's static
-C++ runtime for musl, and `libc++_static` + `libc++abi` + `libunwind` for
-Android, so no C++ shared library is required at run time.
+(`build/static_link/mod.rs`): a static `libstdc++` for glibc, the musl
+toolchain's static C++ runtime for musl, and `libc++_static` + `libc++abi` +
+`libunwind` for Android, so no C++ shared library is required at run time.
+Static `libstdc++` matters on glibc: ONNX Runtime prints log timestamps through
+`std::chrono`'s `operator<<`, and GCC 15's libstdc++ implements it with
+`std::format`, which would otherwise require `GLIBCXX_3.4.36` on the target.
 
 ## Build recipe
 
