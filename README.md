@@ -73,17 +73,17 @@ vendor/ort-sys-ocmem/onnxruntime/<target-triple>/onnxruntime.lib.7z    # Windows
 vendor/ort-sys-ocmem/onnxruntime/<target-triple>/libonnxruntime.a.7z   # Linux and Android
 ```
 
-Most targets that `__02_update_clean_build.cmd` builds have an archive: the three
-Windows MSVC targets, the gnu Linux targets (x86_64, i686, ARMv7 and ARM64), and
-x86_64 musl. All are ONNX Runtime 1.31.1 static builds, stored as 7z so the
+Every target that `__02_update_clean_build.cmd` builds has an archive: the three
+Windows MSVC targets, the five gnu Linux targets, the five musl targets and the
+four Android ABIs. All are ONNX Runtime 1.31.1 static builds, stored as 7z so the
 repository stays small; the sizes are in
 [The prebuilt archives are compressed](#the-prebuilt-archives-are-compressed)
 below. All of them are built from the ONNX Runtime 1.31.1 source by this project
 with `__03_build_onnxruntime_archives.cmd` — nothing is downloaded from a
 third-party release (see
-[rebuilding the archives](#rebuilding-the-onnx-runtime-archives)). The remaining
-targets (ARMv7/ARM64/i686 musl and Android) are still built with
-`--no-default-features`.
+[rebuilding the archives](#rebuilding-the-onnx-runtime-archives)). Because every
+target has one, none of them needs `--no-default-features`; local embeddings are
+available on all of them.
 
 On the first build the vendored build script extracts the archive for the
 current target into `target/.../out/onnxruntime-prebuilt/` and links that file.
@@ -143,10 +143,10 @@ quality.
 <details>
 <summary>Other platforms</summary>
 
-The static ONNX Runtime archives committed here cover Windows x64/x86/ARM64,
-Linux gnu on x86_64/i686/ARMv7/ARM64, and x86_64 musl. The other targets in
-`__02_update_clean_build.cmd` (ARMv7/ARM64/i686 musl and Android) have no archive
-yet, and macOS is not a target of this project. On any of those, either:
+The static ONNX Runtime archives committed here cover every target in
+`__02_update_clean_build.cmd`: Windows x64/x86/ARM64, Linux gnu and musl on
+x86_64/i686/ARMv7/ARM64, and the four Android ABIs. macOS is not a target of
+this project. On any other triple, either:
 
 - build with `--no-default-features` and use a remote embedding endpoint or the
   builtin hash backend, or
@@ -183,12 +183,11 @@ a normal shell may also need
 `...\VC\Tools\MSVC\<version>\bin\Hostx64\arm64\link.exe` when another `link.exe`
 (such as the one installed by Git or Strawberry Perl) comes first in `PATH`.
 
-Bundled ORT archives exist for `x86_64-pc-windows-msvc`,
-`aarch64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and
-`aarch64-unknown-linux-gnu`. Cross-compiling to another Linux target (32-bit,
-ARMv7 or musl) with local embeddings needs a matching archive under
-`vendor/ort-sys-ocmem/onnxruntime/<target-triple>/`; otherwise build with
-`--no-default-features`.
+Bundled ORT archives exist for every target in
+`__02_update_clean_build.cmd`: the three Windows MSVC targets, the five glibc
+targets, the five musl targets and the four Android ABIs. All 17 build with
+default features, so local embeddings are available everywhere — there is no
+`--no-default-features` target left.
 </details>
 
 <details>
@@ -200,18 +199,23 @@ ARM64) each. Committing them raw would bloat every clone and exceed GitHub's
 
 | Target | File | Compressed | Unpacked |
 | --- | --- | --- | --- |
-| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 25,002,389 | 375,761,114 |
+| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 50,252,901 | 992,237,106 |
 | `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,786,808 | 1,086,070,744 |
 | `i686-pc-windows-msvc` | `onnxruntime.lib.7z` | 39,318,795 | 742,901,666 |
-| `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 11,337,658 | 117,046,402 |
-| `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,039,920 | 114,117,232 |
+| `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,916,431 | 104,719,358 |
+| `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,197,778 | 105,197,858 |
 | `i686-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,200,695 | 87,784,208 |
 | `armv7-unknown-linux-gnueabihf` | `libonnxruntime.a.7z` | 10,056,133 | 91,694,616 |
 | `armv7-unknown-linux-gnueabi` | `libonnxruntime.a.7z` | 10,058,686 | 91,695,768 |
 | `x86_64-unknown-linux-musl` | `libonnxruntime.a.7z` | 9,912,344 | 104,576,440 |
-
-The ARMv7 musl, ARM64/i686 musl and Android targets have no archive yet and are
-still built with `--no-default-features`.
+| `aarch64-unknown-linux-musl` | `libonnxruntime.a.7z` | 9,196,812 | 105,067,724 |
+| `i686-unknown-linux-musl` | `libonnxruntime.a.7z` | 10,189,530 | 87,655,454 |
+| `armv7-unknown-linux-musleabihf` | `libonnxruntime.a.7z` | 10,001,007 | 91,273,094 |
+| `armv7-unknown-linux-musleabi` | `libonnxruntime.a.7z` | 10,000,666 | 91,271,782 |
+| `aarch64-linux-android` | `libonnxruntime.a.7z` | 10,028,470 | 124,373,406 |
+| `x86_64-linux-android` | `libonnxruntime.a.7z` | 10,680,865 | 123,176,672 |
+| `armv7-linux-androideabi` | `libonnxruntime.a.7z` | 11,516,592 | 111,124,150 |
+| `i686-linux-android` | `libonnxruntime.a.7z` | 10,966,666 | 100,748,568 |
 
 The vendored `ort-sys` build script decodes the archive with the pure-Rust
 `sevenz-rust2` crate into `target/<triple>/<profile>/build/ort-sys-*/out`,

@@ -18,25 +18,33 @@ The check lives in `build/local_prebuilt.rs` and is called from `build/main.rs`.
 
 ## Bundled binaries
 
-Static archives are included for the targets that are finished, so those do not
-have to build ONNX Runtime from source. They are stored as 7z files, which keeps
-the repository small and under GitHub's 100 MB per-file limit:
+Static archives are included for every target in `__02_update_clean_build.cmd`,
+so none of them has to build ONNX Runtime from source. They are stored as 7z
+files, which keeps the repository small and under GitHub's 100 MB per-file
+limit:
 
 | Target | File | Compressed | Unpacked |
 | --- | --- | --- | --- |
-| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 25,002,389 | 375,761,114 |
+| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 50,252,901 | 992,237,106 |
 | `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,786,808 | 1,086,070,744 |
 | `i686-pc-windows-msvc` | `onnxruntime.lib.7z` | 39,318,795 | 742,901,666 |
-| `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 11,337,658 | 117,046,402 |
-| `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,039,920 | 114,117,232 |
+| `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,916,431 | 104,719,358 |
+| `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,197,778 | 105,197,858 |
 | `i686-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,200,695 | 87,784,208 |
 | `armv7-unknown-linux-gnueabihf` | `libonnxruntime.a.7z` | 10,056,133 | 91,694,616 |
 | `armv7-unknown-linux-gnueabi` | `libonnxruntime.a.7z` | 10,058,686 | 91,695,768 |
 | `x86_64-unknown-linux-musl` | `libonnxruntime.a.7z` | 9,912,344 | 104,576,440 |
+| `aarch64-unknown-linux-musl` | `libonnxruntime.a.7z` | 9,196,812 | 105,067,724 |
+| `i686-unknown-linux-musl` | `libonnxruntime.a.7z` | 10,189,530 | 87,655,454 |
+| `armv7-unknown-linux-musleabihf` | `libonnxruntime.a.7z` | 10,001,007 | 91,273,094 |
+| `armv7-unknown-linux-musleabi` | `libonnxruntime.a.7z` | 10,000,666 | 91,271,782 |
+| `aarch64-linux-android` | `libonnxruntime.a.7z` | 10,028,470 | 124,373,406 |
+| `x86_64-linux-android` | `libonnxruntime.a.7z` | 10,680,865 | 123,176,672 |
+| `armv7-linux-androideabi` | `libonnxruntime.a.7z` | 11,516,592 | 111,124,150 |
+| `i686-linux-android` | `libonnxruntime.a.7z` | 10,966,666 | 100,748,568 |
 
-The ARMv7 musl targets, the ARM64 and i686 musl targets, and the four Android
-ABIs are not built yet; until their archives exist, those builds use
-`--no-default-features` (remote or builtin/hash embeddings).
+That covers the whole build matrix, so every target uses local embeddings by
+default.
 
 `build/local_prebuilt.rs` extracts the `.7z` with the pure-Rust
 `sevenz-rust2` build-dependency into `OUT_DIR/onnxruntime-prebuilt/` and links
@@ -49,9 +57,11 @@ All are ONNX Runtime 1.31.1 static builds with the same recipe: Release,
 component (see `prebuilt/README.md`). Every archive is built by this project from
 the ONNX Runtime 1.31.1 source with the vendored wrapper, so any of them can be
 reproduced or updated with `__03_build_onnxruntime_archives.cmd`. MSVC builds use
-the static CRT (`/MT`, `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`); the Windows
-ARM64 and x86 libraries contain every component, which is why they are much
-larger than the x64 archive (1.09 GB and 743 MB before compression).
+the static CRT (`/MT`, `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`). The Windows
+libraries are far larger than the ELF ones because MSVC emits a separate code
+section per template instantiation and does not support `--gc-sections`-style
+section merging as aggressively; that is normal and the linker still discards
+everything unused.
 
 There is intentionally **no DLL** and no `.so` in these directories. The linker
 copies only the required ORT objects into the executable, so the binary has no
@@ -192,11 +202,10 @@ To use a different runtime without replacing the file, set
 
 ## Notes
 
-- Most targets in `__02_update_clean_build.cmd` have an archive: Windows
-  x64/x86/ARM64, Linux gnu on x86_64/i686/ARMv7/ARM64, and Linux musl on
-  x86_64. The ARMv7/ARM64/i686 musl targets and the four Android ABIs are still
-  built with `--no-default-features` until their archives land. macOS and other
-  triples are not targets of this project.
+- Every target in `__02_update_clean_build.cmd` has an archive: Windows
+  x64/x86/ARM64, Linux gnu and musl on x86_64/i686/ARMv7/ARM64, and the four
+  Android ABIs. None of them is built with `--no-default-features`. macOS and
+  other triples are not targets of this project.
 - The Linux gnu archives are linked with `libstdc++`, the musl archives with the
   musl toolchain's static C++ runtime, and the Android archives with the NDK's
   `libc++_static` (plus `libc++abi` and `libunwind`). No C++ shared library is

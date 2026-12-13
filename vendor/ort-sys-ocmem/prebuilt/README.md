@@ -37,7 +37,10 @@ target:
 
 - **Windows MSVC** (`x86_64`, `i686`, `aarch64`): configures with Ninja from
   `vcvarsall.bat` and the matching `toolchains/windows-*.cmake`, builds
-  `onnxruntime_static_lib.lib`, compresses it to `onnxruntime.lib.7z`.
+  `onnxruntime_static_lib.lib`, compresses it to `onnxruntime.lib.7z`. Visual
+  Studio is located through `vswhere` with `-all`, because Visual Studio 2026
+  reports `isComplete=false` and is invisible to the default query; if that
+  finds nothing the script scans `Program Files` for `vcvarsall.bat`.
 - **Linux and Android**: forwards the build to WSL and
   `build-linux.sh <triple>`, which generates a CMake toolchain file for the
   triple (or uses the NDK's `android.toolchain.cmake`), builds
@@ -84,7 +87,10 @@ The recipe is ONNX Runtime 1.31.1 plus:
   Runtime promotes warnings to errors.
 - `CMAKE_SYSTEM_PROCESSOR` set explicitly in the Windows toolchain files. ONNX
   Runtime's platform detection otherwise assumes x64 for Ninja builds and
-  compiles AVX kernels that cannot link on the requested architecture.
+  compiles AVX kernels that cannot link on the requested architecture. The value
+  must also be one cpuinfo understands: `x86_64` instead of `x64`, otherwise
+  cpuinfo builds its "unsupported platform" stub and the final Rust link fails
+  on `cpuinfo_x86_windows_init`. `x86` and `ARM64` are already fine.
 
 ## Patching
 

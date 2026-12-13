@@ -7,11 +7,11 @@
 :: run __01_update_clean_test.cmd first: it cleans and tests on Windows and WSL.
 ::
 :: local ONNX embeddings need a static ONNX Runtime archive under
-:: vendor\ort-sys-ocmem\onnxruntime\<target-triple>\. Windows x64/x86/ARM64
-:: (MSVC), Linux gnu on x86_64/i686/ARMv7/ARM64, and x86_64 musl have one. The
-:: remaining targets (ARMv7/ARM64/i686 musl and the four Android ABIs) are built
-:: with --no-default-features, so they use remote or builtin/hash embeddings and
-:: never try to download an ONNX Runtime binary from the network.
+:: vendor\ort-sys-ocmem\onnxruntime\<target-triple>\. Every target below has
+:: one: Windows x64/x86/ARM64 (MSVC), the Linux gnu and musl triples on
+:: x86_64/i686/ARMv7/ARM64, and the four Android ABIs. Nothing is built with
+:: --no-default-features, so local embeddings are available everywhere and no
+:: target ever downloads an ONNX Runtime binary from the network.
 ::
 :: Windows ARM64 additionally needs the ARM64 MSVC tools and a clang on PATH:
 :: the `ring` crate (via rustls) refuses to build for aarch64-pc-windows-msvc
@@ -79,7 +79,7 @@ cargo build  --release  --target   x86_64-pc-windows-msvc
 ::------------------ ARM64: local embeddings too. Needs clang on PATH (see top of file).
 title aarch64-pc-windows-msvc
 cargo build  --release  --target   aarch64-pc-windows-msvc
-::------------------ no static ONNX Runtime archive for 32-bit x86: drop local embeddings.
+::------------------ 32-bit x86: local embeddings too.
 title i686-pc-windows-msvc
 cargo build  --release  --target   i686-pc-windows-msvc
 
@@ -100,26 +100,26 @@ set "ARGS=%ARGS% source ~/.profile ;"
 set "ARGS=%ARGS% source ~/.bashrc ;"
 ::------------------ update toolchains and components (WSL - Linux)
 set "ARGS=%ARGS% rustup update ;"
-::------------------ Android NDK 30.0.16248370 SDK v21 (no local ONNX backend)
+::------------------ Android NDK 30.0.16248370 SDK v21 (local embeddings too)
 set "ARGS=%ARGS% rustup target add   aarch64-linux-android   i686-linux-android  x86_64-linux-android  armv7-linux-androideabi ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   aarch64-linux-android ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   i686-linux-android ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   x86_64-linux-android ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-linux-androideabi ;"
-::------------------ Linux (gnu) - x86_64 and aarch64 have bundled static ONNX Runtime archives
+set "ARGS=%ARGS% cargo build  --release  --target   aarch64-linux-android ;"
+set "ARGS=%ARGS% cargo build  --release  --target   i686-linux-android ;"
+set "ARGS=%ARGS% cargo build  --release  --target   x86_64-linux-android ;"
+set "ARGS=%ARGS% cargo build  --release  --target   armv7-linux-androideabi ;"
+::------------------ Linux (gnu) - every triple has a bundled static ONNX Runtime archive
 set "ARGS=%ARGS% rustup target add  aarch64-unknown-linux-gnu  i686-unknown-linux-gnu  x86_64-unknown-linux-gnu  armv7-unknown-linux-gnueabi  armv7-unknown-linux-gnueabihf ;"
 set "ARGS=%ARGS% cargo build  --release  --target   aarch64-unknown-linux-gnu ;"
 set "ARGS=%ARGS% cargo build  --release  --target   i686-unknown-linux-gnu ;"
 set "ARGS=%ARGS% cargo build  --release  --target   x86_64-unknown-linux-gnu ;"
 set "ARGS=%ARGS% cargo build  --release  --target   armv7-unknown-linux-gnueabi ;"
 set "ARGS=%ARGS% cargo build  --release  --target   armv7-unknown-linux-gnueabihf ;"
-::------------------ Linux (musl) - the glibc archive cannot be used here
+::------------------ Linux (musl) - each triple has its own bundled static ONNX Runtime archive
 set "ARGS=%ARGS% rustup target add  aarch64-unknown-linux-musl  i686-unknown-linux-musl  x86_64-unknown-linux-musl  armv7-unknown-linux-musleabi  armv7-unknown-linux-musleabihf ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   aarch64-unknown-linux-musl ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   i686-unknown-linux-musl ;"
+set "ARGS=%ARGS% cargo build  --release  --target   aarch64-unknown-linux-musl ;"
+set "ARGS=%ARGS% cargo build  --release  --target   i686-unknown-linux-musl ;"
 set "ARGS=%ARGS% cargo build  --release  --target   x86_64-unknown-linux-musl ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-unknown-linux-musleabi ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-unknown-linux-musleabihf ;"
+set "ARGS=%ARGS% cargo build  --release  --target   armv7-unknown-linux-musleabi ;"
+set "ARGS=%ARGS% cargo build  --release  --target   armv7-unknown-linux-musleabihf ;"
 
 title linux
 call wsl bash -lc "%ARGS%"
