@@ -40,13 +40,16 @@ setlocal EnableExtensions EnableDelayedExpansion
 ::   OCMEM_PATCH_EXE        path to patch.exe                      (default: patch.exe on PATH)
 ::
 :: The archives are written next to the ones already in the repository, so a
-:: successful run replaces them and the checksums in README-opencode-mem.md
-:: must be updated afterwards.
+:: successful run replaces them; update the sizes in README-opencode-mem.md and
+:: the repository README afterwards.
 ::------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 chcp 65001 1>nul 2>nul
 set "LANG=en_US.UTF-8"
 set "LC_ALL=en_US.UTF-8"
+:: Captured here because %ProgramFiles(x86)% cannot be expanded inside a
+:: parenthesized block: the ")" would close the block.
+set "PF86=%ProgramFiles(x86)%"
 
 pushd "%~dp0"
 
@@ -79,10 +82,15 @@ set "TARGETS=%*"
 if "%TARGETS%"=="" set "TARGETS=%ALL_TARGETS%"
 
 ::-------------------------------------------------------- tool discovery
+:: Abort on the first missing tool instead of failing later with an empty path.
 call :find_visual_studio
+if errorlevel 1 goto :tools_missing
 call :find_cmake
+if errorlevel 1 goto :tools_missing
 call :find_7zip
+if errorlevel 1 goto :tools_missing
 call :find_patch
+if errorlevel 1 goto :tools_missing
 
 echo ONNX Runtime version : %ORT_VERSION%
 echo ONNX Runtime source  : %ORT_SRC%
@@ -122,6 +130,14 @@ exit /b 0
 :failed
 echo.
 echo ONNX Runtime archive build failed during source preparation.
+popd
+exit /b 1
+
+:: Reached from the tool-discovery calls above, which already printed the
+:: variable to set.
+:tools_missing
+echo.
+echo ONNX Runtime archive build failed: a required build tool is missing.
 popd
 exit /b 1
 
@@ -410,17 +426,29 @@ exit /b 0
 ::================================================================ tools
 :find_visual_studio
 if defined VCVARS if exist "%VCVARS%" exit /b 0
-set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+set "VS="
+set "VSWHERE=%PF86%\Microsoft Visual Studio\Installer\vswhere.exe"
 if not exist "%VSWHERE%" set "VSWHERE=%ProgramFiles%\Microsoft Visual Studio\Installer\vswhere.exe"
-if not exist "%VSWHERE%" (
-    echo error: vswhere.exe not found; install Visual Studio with the C++ workload.
-    popd
-    exit /b 1
+:: -all matters: Visual Studio 2026 reports isComplete=false, and without -all
+:: vswhere then finds no instance at all and prints nothing.
+if exist "%VSWHERE%" (
+    for /f "usebackq delims=" %%i in (`"%VSWHERE%" -all -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do if not defined VS set "VS=%%i"
 )
-for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+:: Last resort, for installs vswhere cannot see: scan the usual roots for
+:: <root>\<version>\<edition>\VC\Auxiliary\Build\vcvarsall.bat.
 if not defined VS (
-    echo error: no Visual Studio C++ installation found.
-    popd
+    for /d %%r in ("%ProgramFiles%\Microsoft Visual Studio" "%PF86%\Microsoft Visual Studio") do (
+        for /d %%v in ("%%~r\*") do (
+            for /d %%e in ("%%v\*") do (
+                if exist "%%e\VC\Auxiliary\Build\vcvarsall.bat" set "VS=%%e"
+            )
+        )
+    )
+)
+if not defined VS (
+    echo error: no Visual Studio C++ installation found. Install Visual Studio
+    echo        with the "Desktop development with C++" workload, or set VCVARS
+    echo        to the vcvarsall.bat of an existing installation.
     exit /b 1
 )
 set "VCVARS=%VS%\VC\Auxiliary\Build\vcvarsall.bat"
@@ -443,7 +471,7 @@ if defined OCMEM_7Z if exist "%OCMEM_7Z%" set "SEVENZIP=%OCMEM_7Z%" & exit /b 0
 for /f "delims=" %%z in ('where 7z.exe 2^>nul') do if not defined SEVENZIP set "SEVENZIP=%%z"
 if not defined SEVENZIP for /f "delims=" %%z in ('where 7zz.exe 2^>nul') do if not defined SEVENZIP set "SEVENZIP=%%z"
 if not defined SEVENZIP if exist "%ProgramFiles%\7-Zip\7z.exe" set "SEVENZIP=%ProgramFiles%\7-Zip\7z.exe"
-if not defined SEVENZIP if exist "%ProgramFiles(x86)%\7-Zip\7z.exe" set "SEVENZIP=%ProgramFiles(x86)%\7-Zip\7z.exe"
+if not defined SEVENZIP if exist "%PF86%\7-Zip\7z.exe" set "SEVENZIP=%PF86%\7-Zip\7z.exe"
 if not defined SEVENZIP (
     echo error: 7z.exe not found; install 7-Zip or set OCMEM_7Z.
     popd
