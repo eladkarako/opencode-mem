@@ -1,0 +1,79 @@
+[package]
+name = "opencode-mem"
+version = "4.0.0"
+edition = "2024"
+description = "Persistent local memory for AI coding agents - console rebuild of opencode-mem"
+license = "MIT"
+rust-version = "1.92"
+authors = ["Elad Karako <eladkarako@gmail.com>"]
+repository = "https://github.com/eladkarako/opencode-mem"
+
+[[bin]]
+name = "opencode-mem"
+path = "src/main.rs"
+
+[features]
+# Local embeddings are enabled by default. ONNX Runtime is linked statically
+# from `vendor/ort-sys-ocmem` (see `.cargo/config.toml`), so the executable has
+# no ONNX Runtime DLL dependency.
+#
+# Build with `--no-default-features` to drop the local model entirely; remote
+# embeddings and the deterministic `builtin/hash` backend keep working.
+default = ["local-embedding"]
+local-embedding = ["dep:fastembed"]
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.6", features = ["derive", "env"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+json5 = "1.3"
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+rayon = "1.11"
+fancy-regex = "0.16"
+sha2 = "0.10"
+hex = "0.4"
+dirs = "6.0"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.18", features = ["v4"] }
+walkdir = "2.5"
+notify = "8.2"
+parking_lot = "0.12"
+# `ort-download-binaries-*` only selects the `ort-sys/download-binaries`
+# feature; the vendored `ort-sys` finds the static archive on disk first, so no
+# download happens at build time.
+fastembed = { version = "7.8", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "hf-hub-rustls-tls", "fancy-regex"], optional = true }
+
+# The upstream ort-sys downloader fetches from cdn.pyke.io, which returns 403
+# in some environments. This vendored copy is renamed on disk (ort-sys-ocmem)
+# but keeps the package name `ort-sys` so Cargo can patch it transparently.
+# See vendor/ort-sys-ocmem/README-opencode-mem.md.
+[patch.crates-io]
+ort-sys = { path = "vendor/ort-sys-ocmem" }
+
+
+[target.'cfg(all(any(target_os="linux",target_os="windows"),any(target_arch="x86_64",target_arch="x86",target_arch="aarch64")))'.dependencies]
+mimalloc = { version = "0.1.52" }
+
+[target.x86_64-pc-windows-msvc.build-dependencies]
+toml = "1.2.3"
+winres = "0.1.12"
+
+[target.i686-pc-windows-msvc.build-dependencies]
+toml = "1.2.3"
+winres = "0.1.12"
+
+[target.aarch64-pc-windows-msvc.build-dependencies]
+toml = "1.2.3"
+winres = "0.1.12"
+
+[profile.release]
+codegen-units = 1                                                   # Single unit for better optimization and smaller binary size
+debug = false                                                       # Strip debug symbols for smaller binary
+incremental = false                                                 # Disable incremental compilation for cleaner builds
+lto = true                                                          # Link-time optimization for better performance
+opt-level = 3                                                       # prioritizes speed (loop unrolling, better branch prediction, instruction cache fit) over binary size.
+panic = "abort"                                                     # Replace unwinding with abort (smaller binary, faster panics)
+rpath = false                                                       # Don't embed runtime library search paths
+strip = true                                                        # Strip all symbols from final binary

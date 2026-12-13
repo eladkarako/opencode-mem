@@ -1,0 +1,20 @@
+#makes sure end-of-line for Windows specific files is kept `\r\n`, it helps line comments `//` from breaking next line.
+
+*.rs          text      eol=crlf
+
+*.toml        text      eol=crlf
+
+*.xml         text      eol=crlf
+
+*.svg         text      eol=crlf
+
+*.cmd         text      eol=crlf
+
+*.manifest    text      eol=crlf
+
+# Prebuilt static ONNX Runtime archives are committed as 7z files and unpacked
+# into `target/` by the vendored ort-sys build script. Keep them binary.
+*.7z          binary
+*.ico         binary
+*.png         binary
+*.pdn         binary

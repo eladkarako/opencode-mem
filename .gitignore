@@ -1,0 +1,15 @@
+__01_update_clean_test.log
+*_minified_*
+*_minified*
+*.bak
+*minified*
+/.idea/
+/.idea/*
+/*.zip
+/resources/**/*.rs
+/resources/tor
+/target/
+main - Copy.rs
+main-*.rs
+minified_*
+minified*
