@@ -8,24 +8,27 @@
 //! Layout:
 //!
 //! ```text
-//! onnxruntime/x86_64-pc-windows-msvc/onnxruntime.lib.7z    # static (used here)
-//! onnxruntime/x86_64-unknown-linux-gnu/libonnxruntime.a.7z # static (used here)
-//! onnxruntime/<target-triple>/onnxruntime.lib              # static (unpacked)
-//! onnxruntime/<target-triple>/onnxruntime.dll              # optional dynamic
-//! onnxruntime/<target-triple>/libonnxruntime.so*           # optional dynamic
+//! onnxruntime/x86_64-pc-windows-msvc/onnxruntime.lib.7z      # static
+//! onnxruntime/aarch64-pc-windows-msvc/onnxruntime.lib.7z     # static
+//! onnxruntime/x86_64-unknown-linux-gnu/libonnxruntime.a.7z   # static
+//! onnxruntime/aarch64-unknown-linux-gnu/libonnxruntime.a.7z  # static
+//! onnxruntime/<target-triple>/onnxruntime.lib                # static (unpacked)
+//! onnxruntime/<target-triple>/onnxruntime.dll                # optional dynamic
+//! onnxruntime/<target-triple>/libonnxruntime.so*             # optional dynamic
 //! ```
 //!
 //! A `.7z` archive is extracted into this build script's `OUT_DIR` before
-//! linking, so the checked-in repository stays small (about 36 MB) and no
+//! linking, so the checked-in repository stays small (about 99 MB) and no
 //! source-tree files are overwritten. A plain `.lib`/`.a` still works and is
 //! used as-is. A shared library (`.dll`, `.so`, `.dylib`) switches to dynamic
 //! linking and copies the runtime next to the built executable.
 //!
-//! The archives bundled with this repo are ONNX Runtime 1.31.1 static builds
-//! from Antinode-Audio. The Windows archive uses the MSVC static CRT (`/MT`),
-//! which is why `rust/.cargo/config.toml` enables `+crt-static`. The Linux
-//! archive is a normal glibc/GNU archive. See `README-opencode-mem.md` in this
-//! directory.
+//! The archives bundled with this repo are ONNX Runtime 1.31.1 static builds.
+//! The Linux ones and the Windows x64 one come from Antinode-Audio; the Windows
+//! ARM64 one is built from the same ONNX Runtime source with the same recipe.
+//! The Windows archives use the MSVC static CRT (`/MT`), which is why
+//! `rust/.cargo/config.toml` enables `+crt-static`. The Linux archives are
+//! normal glibc/GNU archives. See `README-opencode-mem.md` in this directory.
 
 use std::env;
 use std::path::{Path, PathBuf};

@@ -15,6 +15,8 @@
 # Prebuilt static ONNX Runtime archives are committed as 7z files and unpacked
 # into `target/` by the vendored ort-sys build script. Keep them binary.
 *.7z          binary
+*.a           binary
+*.lib         binary
 *.ico         binary
 *.png         binary
 *.pdn         binary

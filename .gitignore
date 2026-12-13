@@ -9,6 +9,11 @@ __01_update_clean_test.log
 /resources/**/*.rs
 /resources/tor
 /target/
+# Raw ONNX Runtime libraries are packed into .7z before they are committed.
+# The vendored build script may also leave extracted copies in these folders
+# during local experiments.
+/vendor/ort-sys-ocmem/onnxruntime/**/*.a
+/vendor/ort-sys-ocmem/onnxruntime/**/*.lib
 main - Copy.rs
 main-*.rs
 minified_*

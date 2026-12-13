@@ -7,10 +7,14 @@
 :: run __01_update_clean_test.cmd first: it cleans and tests on Windows and WSL.
 ::
 :: local ONNX embeddings need a static ONNX Runtime archive under
-:: vendor\ort-sys-ocmem\onnxruntime\<target-triple>\. Only Windows x64 (MSVC) and
-:: Linux x86_64 (glibc) have one. Every other target is built with
-:: --no-default-features, so it uses remote or builtin/hash embeddings and never
-:: tries to download an ONNX Runtime binary from the network.
+:: vendor\ort-sys-ocmem\onnxruntime\<target-triple>\. Windows x64 and ARM64
+:: (MSVC), Linux x86_64 and Linux ARM64 (glibc) have one. Every other target is
+:: built with --no-default-features, so it uses remote or builtin/hash embeddings
+:: and never tries to download an ONNX Runtime binary from the network.
+::
+:: Windows ARM64 additionally needs the ARM64 MSVC tools and a clang on PATH:
+:: the `ring` crate (via rustls) refuses to build for aarch64-pc-windows-msvc
+:: with cl.exe. Visual Studio ships one under VC\Tools\Llvm\x64\bin.
 ::------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -71,11 +75,12 @@ rustup target add   x86_64-pc-windows-msvc   i686-pc-windows-msvc  aarch64-pc-wi
 ::------------------ x64: local embeddings, ONNX Runtime linked statically, no DLL.
 title x86_64-pc-windows-msvc
 cargo build  --release  --target   x86_64-pc-windows-msvc
-::------------------ no static ONNX Runtime archive for these targets: drop local embeddings.
+::------------------ ARM64: local embeddings too. Needs clang on PATH (see top of file).
+title aarch64-pc-windows-msvc
+cargo build  --release  --target   aarch64-pc-windows-msvc
+::------------------ no static ONNX Runtime archive for 32-bit x86: drop local embeddings.
 title i686-pc-windows-msvc
 cargo build  --release  --target   i686-pc-windows-msvc   --no-default-features
-title aarch64-pc-windows-msvc
-cargo build  --release  --target   aarch64-pc-windows-msvc --no-default-features
 
 
 
@@ -100,9 +105,9 @@ set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   aarch
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   i686-linux-android ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   x86_64-linux-android ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-linux-androideabi ;"
-::------------------ Linux (gnu) - x86_64 has the bundled static ONNX Runtime archive
+::------------------ Linux (gnu) - x86_64 and aarch64 have bundled static ONNX Runtime archives
 set "ARGS=%ARGS% rustup target add  aarch64-unknown-linux-gnu  i686-unknown-linux-gnu  x86_64-unknown-linux-gnu  armv7-unknown-linux-gnueabi  armv7-unknown-linux-gnueabihf ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   aarch64-unknown-linux-gnu ;"
+set "ARGS=%ARGS% cargo build  --release  --target   aarch64-unknown-linux-gnu ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   i686-unknown-linux-gnu ;"
 set "ARGS=%ARGS% cargo build  --release  --target   x86_64-unknown-linux-gnu ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-unknown-linux-gnueabi ;"

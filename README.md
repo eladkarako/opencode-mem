@@ -70,15 +70,21 @@ at build time and links a dynamic library. This repository vendors a patched
 
 ```text
 vendor/ort-sys-ocmem/onnxruntime/x86_64-pc-windows-msvc/onnxruntime.lib.7z
+vendor/ort-sys-ocmem/onnxruntime/aarch64-pc-windows-msvc/onnxruntime.lib.7z
 vendor/ort-sys-ocmem/onnxruntime/x86_64-unknown-linux-gnu/libonnxruntime.a.7z
+vendor/ort-sys-ocmem/onnxruntime/aarch64-unknown-linux-gnu/libonnxruntime.a.7z
 ```
 
-Both are ONNX Runtime 1.31.1 static builds from
-[Antinode-Audio/onnxruntime-build](https://github.com/Antinode-Audio/onnxruntime-build/releases/tag/v1.31.1),
-stored as 7z so the repository stays small (25 MB + 12 MB). On the first build
-the vendored build script extracts the archive for the current target into
-`target/.../out/onnxruntime-prebuilt/` and links that file. Nothing is written
-to the source tree, and replacing an archive is picked up automatically.
+All are ONNX Runtime 1.31.1 static builds, stored as 7z so the repository stays
+small (about 99 MB for all four). The two Linux archives and the Windows x64
+archive come from
+[Antinode-Audio/onnxruntime-build](https://github.com/Antinode-Audio/onnxruntime-build/releases/tag/v1.31.1);
+the Windows ARM64 archive is built by this project from the same ONNX Runtime
+source with the same recipe, because Antinode publishes no `win-arm64` asset.
+On the first build the vendored build script extracts the archive for the
+current target into `target/.../out/onnxruntime-prebuilt/` and links that file.
+Nothing is written to the source tree, and replacing an archive is picked up
+automatically.
 
 Because they are static archives, the linker copies the needed ORT code into the
 executable. No ONNX Runtime DLL or `.so` is produced or required.
@@ -87,9 +93,10 @@ Three consequences:
 
 1. `cargo build` downloads **no** ONNX Runtime binaries. Only model weights are
    downloaded later, by `fastembed`, on first embedding call.
-2. The first build unpacks about 470 MB into `target/` and takes a few extra
-   seconds (LZMA2 decode). Rebuilds reuse the extracted file until the archive
-   or the build script changes.
+2. The first build for a target unpacks its library (114 MB to 1.1 GB depending
+   on the target) into `target/` and takes a few extra seconds (LZMA2 decode).
+   Rebuilds reuse the extracted file until the archive or the build script
+   changes.
 3. `.cargo/config.toml` adds `-C target-feature=+crt-static` for Windows MSVC.
    The prebuilt Windows archive is compiled with the static CRT (`/MT`); mixing
    it with Rust's default dynamic CRT (`/MD`) produces `LNK2005`
@@ -128,8 +135,9 @@ quality.
 <details>
 <summary>Other platforms</summary>
 
-The static ONNX Runtime archives committed here cover Windows x64 and Linux
-x86_64 (glibc). On macOS, Linux ARM or musl, either:
+The static ONNX Runtime archives committed here cover Windows x64, Windows
+ARM64, Linux x86_64 and Linux ARM64 (the Linux archives use glibc). On macOS,
+32-bit targets, ARMv7 or musl, either:
 
 - build with `--no-default-features` and use a remote embedding endpoint or the
   builtin hash backend, or
@@ -137,9 +145,9 @@ x86_64 (glibc). On macOS, Linux ARM or musl, either:
   `vendor/ort-sys-ocmem/onnxruntime/<target-triple>/`, or
 - point `OPENCODE_MEM_ORT_LIB_PATH` at a directory containing the runtime.
 
-The Linux archive is built against glibc and the GNU C++ runtime; it cannot be
-used for a musl target. Everything except the local ONNX backend is portable:
-SQLite is bundled, `reqwest` uses rustls, and path handling avoids
+The Linux archives are built against glibc and the GNU C++ runtime; they
+cannot be used for a musl target. Everything except the local ONNX backend is
+portable: SQLite is bundled, `reqwest` uses rustls, and path handling avoids
 platform-specific assumptions.
 </details>
 
@@ -157,8 +165,19 @@ The Windows MSVC entries only add linker flags (`/OPT:REF`, `/OPT:ICF`,
 `/LTCG`, `/DEBUG:NONE`, `+crt-static`) and work with a normal Visual Studio
 installation.
 
-The bundled ORT archive only matches `x86_64-unknown-linux-gnu`. Cross-compiling
-to Linux ARM or musl with local embeddings needs a matching archive under
+Windows ARM64 needs the ARM64 MSVC tools and, because the `ring` crate used by
+`rustls` insists on clang for that target, a clang installation. Visual Studio's
+"LLVM (clang-cl)" component provides one under
+`VC\Tools\Llvm\x64\bin`; add that directory to `PATH` for the build. A build in
+a normal shell may also need
+`CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER` pointing at
+`...\VC\Tools\MSVC\<version>\bin\Hostx64\arm64\link.exe` when another `link.exe`
+(such as the one installed by Git or Strawberry Perl) comes first in `PATH`.
+
+Bundled ORT archives exist for `x86_64-pc-windows-msvc`,
+`aarch64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and
+`aarch64-unknown-linux-gnu`. Cross-compiling to another Linux target (32-bit,
+ARMv7 or musl) with local embeddings needs a matching archive under
 `vendor/ort-sys-ocmem/onnxruntime/<target-triple>/`; otherwise build with
 `--no-default-features`.
 </details>
@@ -166,20 +185,24 @@ to Linux ARM or musl with local embeddings needs a matching archive under
 <details>
 <summary>The prebuilt archives are compressed</summary>
 
-The two static ONNX Runtime libraries are 376 MB (Windows) and 117 MB (Linux).
-Committing them raw would bloat every clone and exceed GitHub's 100 MB per-file
-limit, so they are stored as 7z archives:
+The static ONNX Runtime libraries are 376 MB (Windows x64), 1,086 MB (Windows
+ARM64), 117 MB (Linux x64) and 114 MB (Linux ARM64). Committing them raw would
+bloat every clone and exceed GitHub's 100 MB per-file limit, so they are stored
+as 7z archives:
 
-| File | Compressed | Unpacked |
-| --- | --- | --- |
-| `onnxruntime.lib.7z` | 25,002,389 | 375,761,114 |
-| `libonnxruntime.a.7z` | 11,337,658 | 117,046,402 |
+| Target | File | Compressed | Unpacked |
+| --- | --- | --- | --- |
+| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 25,002,389 | 375,761,114 |
+| `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,786,808 | 1,086,070,744 |
+| `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 11,337,658 | 117,046,402 |
+| `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,039,920 | 114,117,232 |
 
 The vendored `ort-sys` build script decodes the archive with the pure-Rust
 `sevenz-rust2` crate into `target/<triple>/<profile>/build/ort-sys-*/out`,
 then links the extracted library. You do not need 7-Zip installed, and no LFS
-or network access is involved. The repository is about 36 MB; the extracted
-target files account for the rest of the disk use.
+or network access is involved. The repository is about 99 MB; the extracted
+target files account for the rest of the disk use. Only the archive that
+matches the current target is extracted.
 
 If you prefer to supply your own runtime, point `OPENCODE_MEM_ORT_LIB_PATH` at a
 directory containing a plain `onnxruntime.lib`/`libonnxruntime.a` (or another
@@ -637,14 +660,15 @@ a message suggesting `embeddingDimensions` or `migrate --reembed`.
 <details>
 <summary>Static ONNX Runtime and static CRT</summary>
 
-See [Build](#build). On Windows the vendored archive is `/MT`, Rust defaults to
-`/MD`, so `.cargo/config.toml` forces `+crt-static` for Windows MSVC. Without it
-the link fails with `LNK2005`. With it the executable has no third-party DLL
+See [Build](#build). On Windows both vendored archives are `/MT`, Rust defaults
+to `/MD`, so `.cargo/config.toml` forces `+crt-static` for Windows MSVC. Without
+it the link fails with `LNK2005`. With it the executable has no third-party DLL
 dependency.
 
-On Linux x86_64 the bundled glibc archive links into the executable; `ldd` shows
-the normal system libraries (`libstdc++`, `libgcc_s`, `libm`, `libc`) but no
-`libonnxruntime.so`. A musl target would need a separate archive built for musl.
+On Linux x86_64 and ARM64 the bundled glibc archives link into the executable;
+`ldd`/`readelf -d` show the normal system libraries (`libstdc++`, `libgcc_s`,
+`libm`, `libc`) but no `libonnxruntime.so`. A musl target would need a separate
+archive built for musl.
 
 Updates require replacing the archive under
 `vendor/ort-sys-ocmem/onnxruntime/<target-triple>/` and, on Windows, keeping the
