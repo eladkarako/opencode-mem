@@ -8,27 +8,29 @@
 //! Layout:
 //!
 //! ```text
-//! onnxruntime/x86_64-pc-windows-msvc/onnxruntime.lib.7z      # static
-//! onnxruntime/aarch64-pc-windows-msvc/onnxruntime.lib.7z     # static
-//! onnxruntime/x86_64-unknown-linux-gnu/libonnxruntime.a.7z   # static
-//! onnxruntime/aarch64-unknown-linux-gnu/libonnxruntime.a.7z  # static
+//! onnxruntime/<target-triple>/onnxruntime.lib.7z             # Windows MSVC, static
+//! onnxruntime/<target-triple>/libonnxruntime.a.7z            # Linux/Android, static
 //! onnxruntime/<target-triple>/onnxruntime.lib                # static (unpacked)
 //! onnxruntime/<target-triple>/onnxruntime.dll                # optional dynamic
 //! onnxruntime/<target-triple>/libonnxruntime.so*             # optional dynamic
 //! ```
 //!
 //! A `.7z` archive is extracted into this build script's `OUT_DIR` before
-//! linking, so the checked-in repository stays small (about 99 MB) and no
-//! source-tree files are overwritten. A plain `.lib`/`.a` still works and is
-//! used as-is. A shared library (`.dll`, `.so`, `.dylib`) switches to dynamic
-//! linking and copies the runtime next to the built executable.
+//! linking, so the checked-in repository stays small and no source-tree files
+//! are overwritten. A plain `.lib`/`.a` still works and is used as-is. A shared
+//! library (`.dll`, `.so`, `.dylib`) switches to dynamic linking and copies the
+//! runtime next to the built executable.
 //!
-//! The archives bundled with this repo are ONNX Runtime 1.31.1 static builds.
-//! The Linux ones and the Windows x64 one come from Antinode-Audio; the Windows
-//! ARM64 one is built from the same ONNX Runtime source with the same recipe.
-//! The Windows archives use the MSVC static CRT (`/MT`), which is why
-//! `rust/.cargo/config.toml` enables `+crt-static`. The Linux archives are
-//! normal glibc/GNU archives. See `README-opencode-mem.md` in this directory.
+//! Most targets in `__02_update_clean_build.cmd` have an ONNX Runtime 1.31.1
+//! static archive: Windows x64/x86/ARM64, Linux gnu on x86_64/i686/ARMv7/ARM64,
+//! and x86_64 musl. The ARMv7/ARM64/i686 musl targets and the four Android ABIs
+//! are still built with `--no-default-features`. `README-opencode-mem.md` next to
+//! this crate lists the sizes; `__03_build_onnxruntime_archives.cmd`
+//! rebuilds them from source. The Windows archives use the MSVC static CRT
+//! (`/MT`), which is why `rust/.cargo/config.toml` enables `+crt-static`. The
+//! Linux and Android archives are linked with the target's static C++ runtime
+//! (`libstdc++` / `libc++_static`), so no ONNX Runtime or C++ shared library is
+//! needed at run time.
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -136,7 +138,7 @@ fn has_binaries(dir: &Path) -> bool {
 	})
 }
 
-fn has_shared_library(dir: &Path) -> bool {
+pub fn has_shared_library(dir: &Path) -> bool {
 	dir.read_dir().ok().is_some_and(|entries| {
 		entries.filter_map(Result::ok).any(|entry| {
 			let name = entry.file_name().to_string_lossy().to_ascii_lowercase();

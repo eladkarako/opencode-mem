@@ -15,7 +15,13 @@ pub enum BinariesSource {
 	UserProvided
 }
 
-pub fn static_link_prerequisites(source: BinariesSource) {
+/// Emits the platform prerequisites for linking ONNX Runtime.
+///
+/// `static_ort` tells the function whether ONNX Runtime itself is a static
+/// archive (the local prebuilt path) or a shared library. It only matters on
+/// Android: a static ONNX Runtime must be paired with the static C++ runtime,
+/// otherwise the final binary needs `libc++_shared.so` at run time.
+pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
 	let target_triple = env::var("TARGET").unwrap();
 
 	let cpp_link_stdlib = if let Some(stdlib) = vars::get_any(vars::CXX_STDLIB) {
@@ -25,12 +31,25 @@ pub fn static_link_prerequisites(source: BinariesSource) {
 	} else if target_triple.contains("apple") {
 		Some("c++".to_string())
 	} else if target_triple.contains("android") {
-		Some("c++_shared".to_string())
+		if static_ort {
+			Some("c++_static".to_string())
+		} else {
+			Some("c++_shared".to_string())
+		}
 	} else {
 		Some("stdc++".to_string())
 	};
 	if let Some(cpp_link_stdlib) = cpp_link_stdlib {
 		println!("cargo:rustc-link-lib={cpp_link_stdlib}");
+	}
+
+	// The NDK splits its static C++ runtime into three archives. `libc++_static`
+	// references `libc++abi` (exceptions/typeinfo), which references
+	// `libunwind`. `unwind` resolves to the clang resource-directory
+	// `libunwind.a`, which the driver adds to the search path automatically.
+	if static_ort && target_triple.contains("android") {
+		println!("cargo:rustc-link-lib=c++abi");
+		println!("cargo:rustc-link-lib=unwind");
 	}
 
 	if target_triple.contains("apple") {

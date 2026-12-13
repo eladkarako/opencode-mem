@@ -66,37 +66,45 @@ is MSVC `/MT`.
 The default feature set is `local-embedding`, which pulls in `fastembed` and
 `ort`/`ort-sys`. Upstream `ort-sys` normally downloads a prebuilt ONNX Runtime
 at build time and links a dynamic library. This repository vendors a patched
-`ort-sys` that prefers local archives:
+`ort-sys` that prefers local archives, one directory per target triple:
 
 ```text
-vendor/ort-sys-ocmem/onnxruntime/x86_64-pc-windows-msvc/onnxruntime.lib.7z
-vendor/ort-sys-ocmem/onnxruntime/aarch64-pc-windows-msvc/onnxruntime.lib.7z
-vendor/ort-sys-ocmem/onnxruntime/x86_64-unknown-linux-gnu/libonnxruntime.a.7z
-vendor/ort-sys-ocmem/onnxruntime/aarch64-unknown-linux-gnu/libonnxruntime.a.7z
+vendor/ort-sys-ocmem/onnxruntime/<target-triple>/onnxruntime.lib.7z    # Windows MSVC
+vendor/ort-sys-ocmem/onnxruntime/<target-triple>/libonnxruntime.a.7z   # Linux and Android
 ```
 
-All are ONNX Runtime 1.31.1 static builds, stored as 7z so the repository stays
-small (about 99 MB for all four). The two Linux archives and the Windows x64
-archive come from
-[Antinode-Audio/onnxruntime-build](https://github.com/Antinode-Audio/onnxruntime-build/releases/tag/v1.31.1);
-the Windows ARM64 archive is built by this project from the same ONNX Runtime
-source with the same recipe, because Antinode publishes no `win-arm64` asset.
+Most targets that `__02_update_clean_build.cmd` builds have an archive: the three
+Windows MSVC targets, the gnu Linux targets (x86_64, i686, ARMv7 and ARM64), and
+x86_64 musl. All are ONNX Runtime 1.31.1 static builds, stored as 7z so the
+repository stays small; the sizes are in
+[The prebuilt archives are compressed](#the-prebuilt-archives-are-compressed)
+below. All of them are built from the ONNX Runtime 1.31.1 source by this project
+with `__03_build_onnxruntime_archives.cmd` — nothing is downloaded from a
+third-party release (see
+[rebuilding the archives](#rebuilding-the-onnx-runtime-archives)). The remaining
+targets (ARMv7/ARM64/i686 musl and Android) are still built with
+`--no-default-features`.
+
 On the first build the vendored build script extracts the archive for the
 current target into `target/.../out/onnxruntime-prebuilt/` and links that file.
 Nothing is written to the source tree, and replacing an archive is picked up
 automatically.
 
 Because they are static archives, the linker copies the needed ORT code into the
-executable. No ONNX Runtime DLL or `.so` is produced or required.
+executable. No ONNX Runtime DLL or `.so` is produced or required. On Linux the
+archive is linked together with the C++ standard library of the target:
+`libstdc++` for gnu, the static musl C++ runtime for musl, and the NDK's
+`libc++_static` (plus `libc++abi` and `libunwind`) for Android, so Android
+binaries do not need `libc++_shared.so` either.
 
 Three consequences:
 
 1. `cargo build` downloads **no** ONNX Runtime binaries. Only model weights are
    downloaded later, by `fastembed`, on first embedding call.
-2. The first build for a target unpacks its library (114 MB to 1.1 GB depending
-   on the target) into `target/` and takes a few extra seconds (LZMA2 decode).
-   Rebuilds reuse the extracted file until the archive or the build script
-   changes.
+2. The first build for a target unpacks its library (a few hundred MB, 1.1 GB
+   for Windows ARM64) into `target/` and takes a few extra seconds (LZMA2
+   decode). Rebuilds reuse the extracted file until the archive or the build
+   script changes.
 3. `.cargo/config.toml` adds `-C target-feature=+crt-static` for Windows MSVC.
    The prebuilt Windows archive is compiled with the static CRT (`/MT`); mixing
    it with Rust's default dynamic CRT (`/MD`) produces `LNK2005`
@@ -135,9 +143,10 @@ quality.
 <details>
 <summary>Other platforms</summary>
 
-The static ONNX Runtime archives committed here cover Windows x64, Windows
-ARM64, Linux x86_64 and Linux ARM64 (the Linux archives use glibc). On macOS,
-32-bit targets, ARMv7 or musl, either:
+The static ONNX Runtime archives committed here cover Windows x64/x86/ARM64,
+Linux gnu on x86_64/i686/ARMv7/ARM64, and x86_64 musl. The other targets in
+`__02_update_clean_build.cmd` (ARMv7/ARM64/i686 musl and Android) have no archive
+yet, and macOS is not a target of this project. On any of those, either:
 
 - build with `--no-default-features` and use a remote embedding endpoint or the
   builtin hash backend, or
@@ -145,10 +154,10 @@ ARM64, Linux x86_64 and Linux ARM64 (the Linux archives use glibc). On macOS,
   `vendor/ort-sys-ocmem/onnxruntime/<target-triple>/`, or
 - point `OPENCODE_MEM_ORT_LIB_PATH` at a directory containing the runtime.
 
-The Linux archives are built against glibc and the GNU C++ runtime; they
-cannot be used for a musl target. Everything except the local ONNX backend is
-portable: SQLite is bundled, `reqwest` uses rustls, and path handling avoids
-platform-specific assumptions.
+The glibc, musl and Android archives are separate builds against their own C
+libraries; a glibc archive cannot be used for a musl target, and vice versa.
+Everything except the local ONNX backend is portable: SQLite is bundled,
+`reqwest` uses rustls, and path handling avoids platform-specific assumptions.
 </details>
 
 <details>
@@ -185,28 +194,88 @@ ARMv7 or musl) with local embeddings needs a matching archive under
 <details>
 <summary>The prebuilt archives are compressed</summary>
 
-The static ONNX Runtime libraries are 376 MB (Windows x64), 1,086 MB (Windows
-ARM64), 117 MB (Linux x64) and 114 MB (Linux ARM64). Committing them raw would
-bloat every clone and exceed GitHub's 100 MB per-file limit, so they are stored
-as 7z archives:
+The static ONNX Runtime libraries are 88 MB (32-bit Linux) to 1,086 MB (Windows
+ARM64) each. Committing them raw would bloat every clone and exceed GitHub's
+100 MB per-file limit, so they are stored as 7z archives:
 
 | Target | File | Compressed | Unpacked |
 | --- | --- | --- | --- |
 | `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 25,002,389 | 375,761,114 |
 | `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,786,808 | 1,086,070,744 |
+| `i686-pc-windows-msvc` | `onnxruntime.lib.7z` | 39,318,795 | 742,901,666 |
 | `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 11,337,658 | 117,046,402 |
 | `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,039,920 | 114,117,232 |
+| `i686-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,200,695 | 87,784,208 |
+| `armv7-unknown-linux-gnueabihf` | `libonnxruntime.a.7z` | 10,056,133 | 91,694,616 |
+| `armv7-unknown-linux-gnueabi` | `libonnxruntime.a.7z` | 10,058,686 | 91,695,768 |
+| `x86_64-unknown-linux-musl` | `libonnxruntime.a.7z` | 9,912,344 | 104,576,440 |
+
+The ARMv7 musl, ARM64/i686 musl and Android targets have no archive yet and are
+still built with `--no-default-features`.
 
 The vendored `ort-sys` build script decodes the archive with the pure-Rust
 `sevenz-rust2` crate into `target/<triple>/<profile>/build/ort-sys-*/out`,
 then links the extracted library. You do not need 7-Zip installed, and no LFS
-or network access is involved. The repository is about 99 MB; the extracted
-target files account for the rest of the disk use. Only the archive that
-matches the current target is extracted.
+or network access is involved. The extracted library (88 MB to 1.1 GB depending
+on the target) accounts for most of the disk use; only the archive that matches
+the current target is extracted. The sizes are indicative: replace or repack an
+archive at any time, the build script only relies on the file name.
 
 If you prefer to supply your own runtime, point `OPENCODE_MEM_ORT_LIB_PATH` at a
 directory containing a plain `onnxruntime.lib`/`libonnxruntime.a` (or another
 `.7z`).
+</details>
+
+<details>
+<summary>Rebuilding the ONNX Runtime archives</summary>
+
+`__03_build_onnxruntime_archives.cmd` rebuilds the archives from source. It
+downloads ONNX Runtime 1.31.1 and the ONNX and protoc releases pinned by that
+source, builds one bundled static library per target, and replaces the matching
+`.7z` file under `vendor/ort-sys-ocmem/onnxruntime/`. Windows targets are built
+on Windows with the MSVC toolchain; Linux and Android targets are built in WSL
+with the clang-cross toolchains and NDK that `.cargo/config.toml` already uses.
+
+```cmd
+:: every target that __02_update_clean_build.cmd builds
+__03_build_onnxruntime_archives.cmd
+
+:: selected targets
+__03_build_onnxruntime_archives.cmd i686-pc-windows-msvc armv7-unknown-linux-gnueabihf
+
+:: only download and patch the sources, then stop
+__03_build_onnxruntime_archives.cmd --prepare
+```
+
+The target list is parsed out of `__02_update_clean_build.cmd`, so the two
+scripts cannot drift. `--help` prints the resolved configuration, including the
+defaults that the environment variables below override.
+
+| Variable | Meaning |
+| --- | --- |
+| `OCMEM_ORT_VERSION` | ONNX Runtime tag to download (default `1.31.1`) |
+| `OCMEM_ORT_SRC` | existing ONNX Runtime source tree to build instead of the release tarball |
+| `OCMEM_ONNX_SRC` | existing ONNX source tree (default: the ONNX version pinned by the ORT source) |
+| `OCMEM_PROTOC` | directory containing `bin\protoc.exe` (default: pinned protoc release) |
+| `OCMEM_ORT_BUILD_ROOT` | Windows source and build trees (default `target\ort-build`) |
+| `OCMEM_CROSS_ROOT` | WSL clang-cross toolchains (default `~/toolchains`) |
+| `OCMEM_NDK` | Android NDK root in WSL (default `$OCMEM_CROSS_ROOT/android-ndk-r30`) |
+| `OCMEM_JOBS` | parallel compile jobs (default: number of processors) |
+| `OCMEM_KEEP_BUILD` | set to `1` to keep per-target build trees |
+| `OCMEM_7Z` | path to `7z.exe` |
+| `OCMEM_PATCH_EXE` | path to GNU `patch` |
+
+`OCMEM_CROSS_ROOT`, `OCMEM_NDK` and the WSL overrides of `OCMEM_ORT_SRC` and
+`OCMEM_ONNX_SRC` must be WSL paths, because they are used inside WSL. Raw
+libraries are removed after packing; only the `.7z` archives are kept, so a
+finished run leaves the tree ready to commit.
+
+The recipe itself lives in `vendor/ort-sys-ocmem/prebuilt/`:
+`static-lib/CMakeLists.txt` bundles ONNX Runtime and all of its static
+dependencies into one library, the `toolchains/windows-*.cmake` files select
+the MSVC architecture, and `build-linux.sh` builds one Linux or Android triple
+inside WSL (it can also be used on its own). `prebuilt/README.md` documents the
+compiler flags, the patching and how to add a target.
 </details>
 
 <details>

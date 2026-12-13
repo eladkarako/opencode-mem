@@ -7,10 +7,11 @@
 :: run __01_update_clean_test.cmd first: it cleans and tests on Windows and WSL.
 ::
 :: local ONNX embeddings need a static ONNX Runtime archive under
-:: vendor\ort-sys-ocmem\onnxruntime\<target-triple>\. Windows x64 and ARM64
-:: (MSVC), Linux x86_64 and Linux ARM64 (glibc) have one. Every other target is
-:: built with --no-default-features, so it uses remote or builtin/hash embeddings
-:: and never tries to download an ONNX Runtime binary from the network.
+:: vendor\ort-sys-ocmem\onnxruntime\<target-triple>\. Windows x64/x86/ARM64
+:: (MSVC), Linux gnu on x86_64/i686/ARMv7/ARM64, and x86_64 musl have one. The
+:: remaining targets (ARMv7/ARM64/i686 musl and the four Android ABIs) are built
+:: with --no-default-features, so they use remote or builtin/hash embeddings and
+:: never try to download an ONNX Runtime binary from the network.
 ::
 :: Windows ARM64 additionally needs the ARM64 MSVC tools and a clang on PATH:
 :: the `ring` crate (via rustls) refuses to build for aarch64-pc-windows-msvc
@@ -80,7 +81,7 @@ title aarch64-pc-windows-msvc
 cargo build  --release  --target   aarch64-pc-windows-msvc
 ::------------------ no static ONNX Runtime archive for 32-bit x86: drop local embeddings.
 title i686-pc-windows-msvc
-cargo build  --release  --target   i686-pc-windows-msvc   --no-default-features
+cargo build  --release  --target   i686-pc-windows-msvc
 
 
 
@@ -108,15 +109,15 @@ set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7
 ::------------------ Linux (gnu) - x86_64 and aarch64 have bundled static ONNX Runtime archives
 set "ARGS=%ARGS% rustup target add  aarch64-unknown-linux-gnu  i686-unknown-linux-gnu  x86_64-unknown-linux-gnu  armv7-unknown-linux-gnueabi  armv7-unknown-linux-gnueabihf ;"
 set "ARGS=%ARGS% cargo build  --release  --target   aarch64-unknown-linux-gnu ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   i686-unknown-linux-gnu ;"
+set "ARGS=%ARGS% cargo build  --release  --target   i686-unknown-linux-gnu ;"
 set "ARGS=%ARGS% cargo build  --release  --target   x86_64-unknown-linux-gnu ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-unknown-linux-gnueabi ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-unknown-linux-gnueabihf ;"
+set "ARGS=%ARGS% cargo build  --release  --target   armv7-unknown-linux-gnueabi ;"
+set "ARGS=%ARGS% cargo build  --release  --target   armv7-unknown-linux-gnueabihf ;"
 ::------------------ Linux (musl) - the glibc archive cannot be used here
 set "ARGS=%ARGS% rustup target add  aarch64-unknown-linux-musl  i686-unknown-linux-musl  x86_64-unknown-linux-musl  armv7-unknown-linux-musleabi  armv7-unknown-linux-musleabihf ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   aarch64-unknown-linux-musl ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   i686-unknown-linux-musl ;"
-set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   x86_64-unknown-linux-musl ;"
+set "ARGS=%ARGS% cargo build  --release  --target   x86_64-unknown-linux-musl ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-unknown-linux-musleabi ;"
 set "ARGS=%ARGS% cargo build  --release  --no-default-features  --target   armv7-unknown-linux-musleabihf ;"
 

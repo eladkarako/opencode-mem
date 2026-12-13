@@ -41,7 +41,7 @@ fn main() {
 
 	// Try to link to iOS frameworks first since this process is very different from normal static linking.
 	if self::static_link::link_ios_frameworks() {
-		self::static_link::static_link_prerequisites(BinariesSource::UserProvided);
+		self::static_link::static_link_prerequisites(BinariesSource::UserProvided, true);
 		return;
 	}
 
@@ -62,7 +62,7 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 				lib_dir.display()
 			);
 		} else {
-			self::static_link::static_link_prerequisites(BinariesSource::UserProvided);
+			self::static_link::static_link_prerequisites(BinariesSource::UserProvided, true);
 		}
 
 		return;
@@ -72,8 +72,9 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 	// avoids `cdn.pyke.io` entirely (it can return HTTP 403) and keeps builds
 	// reproducible/offline.
 	if let Some(lib_dir) = self::local_prebuilt::find() {
+		let static_ort = !self::local_prebuilt::has_shared_library(&lib_dir);
 		if self::local_prebuilt::link(&lib_dir) {
-			self::static_link::static_link_prerequisites(BinariesSource::UserProvided);
+			self::static_link::static_link_prerequisites(BinariesSource::UserProvided, static_ort);
 			return;
 		}
 		log::warning!(
@@ -189,7 +190,7 @@ note: the downloaded files are available to inspect at: {}",
 			}
 		}
 
-		static_link::static_link_prerequisites(BinariesSource::Pyke { feature_set: dist.features });
+		static_link::static_link_prerequisites(BinariesSource::Pyke { feature_set: dist.features }, false);
 
 		#[cfg(feature = "copy-dylibs")]
 		dynamic_link::copy_dylibs(&bin_extract_dir);
