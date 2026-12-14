@@ -116,6 +116,13 @@ project only uses the CPU execution provider, so ONNX Runtime's GPU/NPU probing
 would only add probe imports such as `dxgi.dll` to every executable. Disabled,
 only the CPU device is reported.
 
+Two Windows DLLs stay in the import table on purpose. `userenv.dll` comes from
+`std::env::home_dir()` in `fastembed`, which is how the Hugging Face login token
+is found for gated models; `dbghelp.dll` comes from ONNX Runtime's
+`LoadLibrary` error messages and abseil's stack traces. Both are part of every
+Windows installation, and dropping either would mean patching third-party
+sources to remove diagnostics.
+
 Three consequences:
 
 1. `cargo build` downloads **no** ONNX Runtime binaries. Only model weights are
