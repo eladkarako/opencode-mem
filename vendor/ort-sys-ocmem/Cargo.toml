@@ -50,7 +50,6 @@ repository = "https://github.com/pykeio/ort"
 status = "actively-developed"
 
 [features]
-__tls = []
 acl = []
 api-17 = []
 api-18 = ["api-17"]
@@ -70,7 +69,6 @@ api-31 = ["api-30"]
 armnn = []
 azure = []
 cann = []
-copy-dylibs = []
 coreml = []
 cuda = []
 default = [
@@ -79,12 +77,6 @@ default = [
 ]
 directml = []
 disable-linking = []
-download-binaries = [
-    "dep:ureq",
-    "dep:lzma-rust2",
-    "dep:hmac-sha256",
-]
-lax-feature-matching = []
 migraphx = []
 nnapi = []
 nvrtx = []
@@ -96,22 +88,6 @@ rknpu = []
 rocm = []
 std = []
 tensorrt = []
-tls-native = [
-    "__tls",
-    "ureq?/native-tls",
-]
-tls-native-vendored = [
-    "tls-native",
-    "ureq?/vendored",
-]
-tls-rustls = [
-    "tls-rustls-no-provider",
-    "ureq?/rustls",
-]
-tls-rustls-no-provider = [
-    "__tls",
-    "ureq?/rustls-no-provider",
-]
 training = []
 tvm = []
 vitis = []
@@ -127,19 +103,6 @@ path = "src/lib.rs"
 version = "0.3"
 optional = true
 
-[build-dependencies.hmac-sha256]
-version = "1.1"
-optional = true
-
-[build-dependencies.lzma-rust2]
-version = "0.15"
-features = [
-    "std",
-    "optimization",
-]
-optional = true
-default-features = false
-
 [build-dependencies.pkg-config]
 version = "0.3"
 optional = true
@@ -148,9 +111,3 @@ optional = true
 version = "0.20"
 default-features = false
 features = ["util"]
-
-[build-dependencies.ureq]
-version = "3"
-features = ["socks-proxy"]
-optional = true
-default-features = false

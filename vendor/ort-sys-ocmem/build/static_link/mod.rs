@@ -1,5 +1,4 @@
 use std::{
-	collections::HashSet,
 	env,
 	path::{Path, PathBuf},
 	process::Command
@@ -10,19 +9,13 @@ use crate::{log, vars};
 mod apple;
 pub use self::apple::link_ios_frameworks;
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum BinariesSource {
-	Pyke { feature_set: HashSet<&'static str> },
-	UserProvided
-}
-
-/// Emits the platform prerequisites for linking ONNX Runtime.
+/// Emits the platform prerequisites for linking the static ONNX Runtime
+/// archive.
 ///
-/// `static_ort` tells the function whether ONNX Runtime itself is a static
-/// archive (the local prebuilt path) or a shared library. It only matters on
-/// Android: a static ONNX Runtime must be paired with the static C++ runtime,
-/// otherwise the final binary needs `libc++_shared.so` at run time.
-pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
+/// The archive is always a static library in this vendored copy, so Android is
+/// paired with the static C++ runtime and no C++ shared library is needed at
+/// run time.
+pub fn static_link_prerequisites() {
 	let target_triple = env::var("TARGET").unwrap();
 	let stdlib_override = vars::get_any(vars::CXX_STDLIB).filter(|stdlib| !stdlib.is_empty());
 	// glibc: the C++ runtime is linked statically below instead of by name.
@@ -38,11 +31,7 @@ pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
 	} else if target_triple.contains("apple") {
 		Some("c++".to_string())
 	} else if target_triple.contains("android") {
-		if static_ort {
-			Some("c++_static".to_string())
-		} else {
-			Some("c++_shared".to_string())
-		}
+		Some("c++_static".to_string())
 	} else if static_stdcxx {
 		None
 	} else {
@@ -60,7 +49,7 @@ pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
 	// references `libc++abi` (exceptions/typeinfo), which references
 	// `libunwind`. `unwind` resolves to the clang resource-directory
 	// `libunwind.a`, which the driver adds to the search path automatically.
-	if static_ort && target_triple.contains("android") {
+	if target_triple.contains("android") {
 		println!("cargo:rustc-link-lib=c++abi");
 		println!("cargo:rustc-link-lib=unwind");
 	}
@@ -74,21 +63,6 @@ pub fn static_link_prerequisites(source: BinariesSource, static_ort: bool) {
 	if target_triple.contains("windows") {
 		// ONNX Runtime's Windows telemetry uses CommandLineToArgvW to search for svchost arguments since 1.30
 		println!("cargo:rustc-link-lib=shell32");
-	}
-
-	if let BinariesSource::Pyke { feature_set } = source {
-		if target_triple.contains("windows") {
-			// pyke libs always ship compiled with DirectML on Windows, so we need to link to DX12 libraries.
-			println!("cargo:rustc-link-lib=dxguid");
-			println!("cargo:rustc-link-lib=DXCORE");
-			println!("cargo:rustc-link-lib=DXGI");
-			println!("cargo:rustc-link-lib=D3D12");
-			println!("cargo:rustc-link-lib=DirectML");
-		}
-		if feature_set.contains("webgpu") && !target_triple.contains("wasm32") {
-			// Dawn cannot be linked statically yet so it's shipped as a dylib we need to link to.
-			println!("cargo:rustc-link-lib=webgpu_dawn");
-		}
 	}
 }
 

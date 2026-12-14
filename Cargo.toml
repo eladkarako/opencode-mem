@@ -40,15 +40,16 @@ uuid = { version = "1.18", features = ["v4"] }
 walkdir = "2.5"
 notify = "8.2"
 parking_lot = "0.12"
-# `ort-download-binaries-*` only selects the `ort-sys/download-binaries`
-# feature; the vendored `ort-sys` finds the static archive on disk first, so no
-# download happens at build time.
-fastembed = { version = "7.8", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "hf-hub-rustls-tls", "fancy-regex"], optional = true }
+# `default-features = false` keeps `ort/download-binaries`, `ort/tls-*` and
+# `ort/copy-dylibs` off, so the vendored `ort-sys` links only the checked-in
+# static archive and has no download or shared-library code path at all.
+fastembed = { version = "7.8", default-features = false, features = ["onnx", "hf-hub-rustls-tls", "fancy-regex"], optional = true }
 
-# The upstream ort-sys downloader fetches from cdn.pyke.io, which returns 403
-# in some environments. This vendored copy is renamed on disk (ort-sys-ocmem)
-# but keeps the package name `ort-sys` so Cargo can patch it transparently.
-# See vendor/ort-sys-ocmem/README-opencode-mem.md.
+# This vendored copy of ort-sys links the static archive in
+# `vendor/ort-sys-ocmem/onnxruntime/<triple>/*.7z`. It has no downloader and no
+# dynamic-linking path; see vendor/ort-sys-ocmem/README-opencode-mem.md. It is
+# renamed on disk (ort-sys-ocmem) but keeps the package name `ort-sys` so Cargo
+# can patch it transparently.
 [patch.crates-io]
 ort-sys = { path = "vendor/ort-sys-ocmem" }
 

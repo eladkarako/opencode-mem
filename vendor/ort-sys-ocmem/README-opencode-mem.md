@@ -9,12 +9,13 @@ patched package to have the same name and version.
 
 ## Why it is vendored
 
-Upstream `ort-sys` downloads prebuilt ONNX Runtime archives from
+Upstream `ort-sys` downloads prebuilt ONNX Runtime binaries from
 `https://cdn.pyke.io`. That CDN returns HTTP 403 in some networks, which makes
-`cargo build` fail before any Rust code is compiled. This copy checks for local
-binaries first and only falls back to the download path when none are found.
+`cargo build` fail before any Rust code is compiled. This copy has no downloader
+and no shared-library (DLL/`.so`) code path: it extracts and links the static
+`.7z` archive checked in next to it, and that is the only supported source.
 
-The check lives in `build/local_prebuilt.rs` and is called from `build/main.rs`.
+The code lives in `build/local_prebuilt.rs` and is called from `build/main.rs`.
 
 ## Bundled binaries
 
@@ -84,31 +85,19 @@ The same block exists for `aarch64-pc-windows-msvc` and `i686-pc-windows-msvc`.
 Do not remove it while using this archive. As a side benefit, the resulting
 binary does not need the VC++ redistributable.
 
-A dynamic ONNX Runtime can still be used instead: place
-`onnxruntime.dll` (and its import `.lib`) in a local directory and point
-`OPENCODE_MEM_ORT_LIB_PATH` at it. In that case `crt-static` is not required by
-ORT, but the config file still applies it to the whole build.
-
 ## How discovery works
 
 `build/local_prebuilt.rs` checks, in order:
 
-1. the directory named by `OPENCODE_MEM_ORT_LIB_PATH` (or `OCMEM_ORT_LIB_PATH`);
-2. `onnxruntime/<target-triple>/`;
-3. `onnxruntime/<target-triple>/lib/`.
+1. `onnxruntime/<target-triple>/`;
+2. `onnxruntime/<target-triple>/lib/`.
 
-The first directory containing `onnxruntime.lib`, `libonnxruntime.a`,
-`onnxruntime.dll`, `libonnxruntime.so*` or `libonnxruntime.dylib*` wins. If the
-directory instead contains a `.7z` file, that archive is extracted into
-`OUT_DIR` and the extracted directory is used.
-
-If the directory contains a shared library (`.dll`, `.so`, `.dylib`), the build
-switches to dynamic linking and (with the `copy-dylibs` feature) copies the
-runtime next to the executable. If it contains only a static `.lib`/`.a`, the
-upstream static-linking path is used.
-
-If nothing is found, the original download path still runs, so this patch does
-not break normal upstream use.
+The directory must contain exactly one `.7z` archive. It is extracted into
+`OUT_DIR` and must yield `onnxruntime.lib` (Windows) or `libonnxruntime.a`
+(Linux/Android) at its root or in a single wrapped directory. The extracted
+library is then linked statically. A shared library in that directory is
+ignored, and multiple archives are reported as an error so a stale leftover
+cannot be picked silently.
 
 ## Updating ONNX Runtime
 
@@ -179,18 +168,16 @@ To do it by hand, or to use an archive built elsewhere:
 
    Windows: the list must not contain `onnxruntime.dll`, `vcruntime140.dll` or
    `msvcp140.dll`.
-   Linux: the list must not contain `libonnxruntime.so`. It may still contain
-   `libstdc++.so.6`, `libgcc_s.so.1`, `libm.so.6` and `libc.so.6`, which are
-   normal system libraries on glibc distributions.
+   Linux: the list must not contain `libonnxruntime.so` or `libstdc++.so.6`; the
+   glibc archives link both the ONNX Runtime code and the C++ runtime
+   statically, so only system libraries such as `libgcc_s`, `libm` and `libc`
+   remain.
 
 6. Run a local-embedding smoke test (`warmup`, then `add`/`search`).
 
 The build script prints `cargo:rerun-if-changed` for the archive, so replacing
 it triggers a fresh extraction. `cargo clean -p ort-sys` also removes the
 extracted copy from `OUT_DIR`.
-
-To use a different runtime without replacing the file, set
-`OPENCODE_MEM_ORT_LIB_PATH` to a directory with raw libraries or a `.7z`.
 
 ## Licensing
 

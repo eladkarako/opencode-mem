@@ -64,9 +64,10 @@ is MSVC `/MT`.
 <summary>What the default build links, and why there is no DLL</summary>
 
 The default feature set is `local-embedding`, which pulls in `fastembed` and
-`ort`/`ort-sys`. Upstream `ort-sys` normally downloads a prebuilt ONNX Runtime
-at build time and links a dynamic library. This repository vendors a patched
-`ort-sys` that prefers local archives, one directory per target triple:
+`ort`/`ort-sys`. Upstream `ort-sys` downloads a prebuilt ONNX Runtime at build
+time and links a dynamic library. This repository vendors a patched `ort-sys`
+with no downloader and no shared-library path: it links the static archive for
+the current target, one directory per triple:
 
 ```text
 vendor/ort-sys-ocmem/onnxruntime/<target-triple>/onnxruntime.lib.7z    # Windows MSVC
@@ -152,9 +153,9 @@ this project. On any other triple, either:
 
 - build with `--no-default-features` and use a remote embedding endpoint or the
   builtin hash backend, or
-- place a matching static archive under
-  `vendor/ort-sys-ocmem/onnxruntime/<target-triple>/`, or
-- point `OPENCODE_MEM_ORT_LIB_PATH` at a directory containing the runtime.
+- build the matching static archive with
+  `__03_build_onnxruntime_archives.cmd` and place it under
+  `vendor/ort-sys-ocmem/onnxruntime/<target-triple>/`.
 
 The glibc, musl and Android archives are separate builds against their own C
 libraries; a glibc archive cannot be used for a musl target, and vice versa.
@@ -220,16 +221,13 @@ ARM64) each. Committing them raw would bloat every clone and exceed GitHub's
 | `i686-linux-android` | `libonnxruntime.a.7z` | 10,966,666 | 100,748,568 |
 
 The vendored `ort-sys` build script decodes the archive with the pure-Rust
-`sevenz-rust2` crate into `target/<triple>/<profile>/build/ort-sys-*/out`,
-then links the extracted library. You do not need 7-Zip installed, and no LFS
-or network access is involved. The extracted library (88 MB to 1.1 GB depending
+`sevenz-rust2` crate into `target/<triple>/<profile>/build/ort-sys-*/out`, then
+links the extracted library. You do not need 7-Zip installed, and no LFS or
+network access is involved. The extracted library (88 MB to 1.1 GB depending
 on the target) accounts for most of the disk use; only the archive that matches
 the current target is extracted. The sizes are indicative: replace or repack an
-archive at any time, the build script only relies on the file name.
-
-If you prefer to supply your own runtime, point `OPENCODE_MEM_ORT_LIB_PATH` at a
-directory containing a plain `onnxruntime.lib`/`libonnxruntime.a` (or another
-`.7z`).
+archive at any time. The build script only needs one `.7z` per target directory
+and the static `onnxruntime.lib`/`libonnxruntime.a` inside it.
 </details>
 
 <details>
@@ -740,25 +738,26 @@ to `/MD`, so `.cargo/config.toml` forces `+crt-static` for Windows MSVC. Without
 it the link fails with `LNK2005`. With it the executable has no third-party DLL
 dependency.
 
-On Linux x86_64 and ARM64 the bundled glibc archives link into the executable;
-`ldd`/`readelf -d` show the normal system libraries (`libstdc++`, `libgcc_s`,
-`libm`, `libc`) but no `libonnxruntime.so`. A musl target would need a separate
-archive built for musl.
+On Linux the bundled glibc archives link into the executable, and the C++
+runtime is linked statically as well; `ldd`/`readelf -d` show the normal system
+libraries (`libgcc_s`, `libm`, `libc`) but no `libonnxruntime.so` and no
+`libstdc++.so.6`. A musl target would need a separate archive built for musl.
 
 Updates require replacing the archive under
 `vendor/ort-sys-ocmem/onnxruntime/<target-triple>/` and, on Windows, keeping the
-same CRT mode. Checksums and download URLs are in
-`vendor/ort-sys-ocmem/README-opencode-mem.md`.
+same CRT mode. `vendor/ort-sys-ocmem/README-opencode-mem.md` documents the
+archive layout and the how-to.
 </details>
 
 <details>
 <summary>Why a vendored <code>ort-sys</code></summary>
 
-Upstream `ort-sys` downloads from `cdn.pyke.io`, which returns 403 on some
-networks and makes local-embedding builds fail before Rust code compiles. The
-vendored copy checks a local directory first and links the archive found there.
-It is renamed on disk to make the patch obvious but keeps the package name
-`ort-sys` so `[patch.crates-io]` works. Details:
+Upstream `ort-sys` downloads prebuilt binaries from `cdn.pyke.io`, which returns
+403 on some networks and makes local-embedding builds fail before Rust code
+compiles. The vendored copy has no downloader and no shared-library path at all:
+it links the static `.7z` archive checked in under `onnxruntime/<target-triple>/`
+and nothing else. It is renamed on disk to make the patch obvious but keeps the
+package name `ort-sys` so `[patch.crates-io]` works. Details:
 `vendor/ort-sys-ocmem/README-opencode-mem.md`.
 </details>
 
@@ -810,12 +809,13 @@ target, copy the three `rustflags` blocks.
 </details>
 
 <details>
-<summary>The executable still wants onnxruntime.dll</summary>
+<summary>A stale <code>onnxruntime.dll</code> is next to the executable</summary>
 
-The dynamic branch of the vendored build script was taken, usually because a
-`onnxruntime.dll` exists next to the archive or `OPENCODE_MEM_ORT_LIB_PATH`
-points at a dynamic install. Keep only the static `.lib`, then
-`cargo clean -p ort-sys && cargo build --release`.
+The build never links a shared ONNX Runtime. The vendored build script extracts
+the static `.7z` archive and links only `onnxruntime.lib`/`libonnxruntime.a`.
+A DLL next to `opencode-mem.exe` is a leftover from an old dynamic build:
+delete it, then `cargo clean -p ort-sys && cargo build --release`.
+`dumpbin /dependents` must not list it.
 </details>
 
 <details>
