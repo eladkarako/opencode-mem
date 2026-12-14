@@ -1,6 +1,6 @@
 [package]
 name = "opencode-mem"
-version = "4.0.0"
+version = "26.12.14"
 edition = "2024"
 description = "Persistent local memory for AI coding agents - console rebuild of opencode-mem"
 license = "MIT"
