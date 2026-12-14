@@ -254,54 +254,60 @@ pub fn sanitize_memory_content(content: &str) -> String {
             .into_owned();
     }
     result = BEARER
-        .replace_all(&result, |caps: &fancy_regex::Captures| {
-            let value = caps
-                .get(2)
-                .map(|m| m.as_str())
-                .unwrap_or("");
-            if has_credential_evidence(value) {
-                format!("{}[REDACTED:bearer-token]", &caps[1])
-            } else {
-                caps.get(0)
-                    .map(|m| m.as_str().to_string())
-                    .unwrap_or_default()
-            }
-        })
+        .replace_all(
+            &result,
+            |caps: &fancy_regex::Captures<'_, str>| {
+                let value = caps
+                    .get(2)
+                    .map(|m| m.as_str())
+                    .unwrap_or("");
+                if has_credential_evidence(value) {
+                    format!("{}[REDACTED:bearer-token]", &caps[1])
+                } else {
+                    caps.get(0)
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_default()
+                }
+            },
+        )
         .into_owned();
     result = CREDENTIAL_ASSIGNMENT
-        .replace_all(&result, |caps: &fancy_regex::Captures| {
-            let quote = caps
-                .get(2)
-                .map(|m| m.as_str())
-                .unwrap_or("");
-            let value = caps
-                .get(3)
-                .map(|m| m.as_str())
-                .unwrap_or("");
-            let prefix = caps
-                .get(1)
-                .map(|m| m.as_str())
-                .unwrap_or("");
-            let env_like = prefix
-                .trim_end_matches(['=', ':', ' ', '"', '\''])
-                .chars()
-                .all(|c| {
-                    c.is_ascii_uppercase()
-                        || c.is_ascii_digit()
-                        || c == '_'
-                });
-            if (!quote.is_empty() || env_like)
-                && is_credential_literal(value)
-            {
-                format!(
-                    "{prefix}{quote}[REDACTED:credential]{quote}"
-                )
-            } else {
-                caps.get(0)
-                    .map(|m| m.as_str().to_string())
-                    .unwrap_or_default()
-            }
-        })
+        .replace_all(
+            &result,
+            |caps: &fancy_regex::Captures<'_, str>| {
+                let quote = caps
+                    .get(2)
+                    .map(|m| m.as_str())
+                    .unwrap_or("");
+                let value = caps
+                    .get(3)
+                    .map(|m| m.as_str())
+                    .unwrap_or("");
+                let prefix = caps
+                    .get(1)
+                    .map(|m| m.as_str())
+                    .unwrap_or("");
+                let env_like = prefix
+                    .trim_end_matches(['=', ':', ' ', '"', '\''])
+                    .chars()
+                    .all(|c| {
+                        c.is_ascii_uppercase()
+                            || c.is_ascii_digit()
+                            || c == '_'
+                    });
+                if (!quote.is_empty() || env_like)
+                    && is_credential_literal(value)
+                {
+                    format!(
+                        "{prefix}{quote}[REDACTED:credential]{quote}"
+                    )
+                } else {
+                    caps.get(0)
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_default()
+                }
+            },
+        )
         .into_owned();
     result
 }
