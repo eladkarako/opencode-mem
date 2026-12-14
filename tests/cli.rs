@@ -204,7 +204,9 @@ fn version_prints_the_package_version() {
     let sandbox = Sandbox::new();
     let output = sandbox.run(&["--version"]);
     assert_success(&output);
-    assert!(text(&output.stdout).contains("4.0.0"));
+    assert!(
+        text(&output.stdout).contains(env!("CARGO_PKG_VERSION"))
+    );
 }
 
 #[test]

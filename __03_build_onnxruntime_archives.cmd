@@ -241,6 +241,9 @@ set "BUILD_DIR=%ROOT%\build\%TRIPLE%"
 :: A stale build tree would keep the previous compiler flags and generator
 :: settings, and the toolchain file changes between runs.
 if not "%OCMEM_KEEP_BUILD%"=="1" if exist "%BUILD_DIR%" rmdir /s /q "%BUILD_DIR%"
+:: This project only ever runs the CPU execution provider. ONNX Runtime's
+:: device discovery otherwise probes GPUs/NPUs and links dxgi/d3d12/setupapi
+:: into every Windows executable for no benefit here.
 "%CMAKE%" -G Ninja -S "%SCRIPT%" -B "%BUILD_DIR%" ^
     -DCMAKE_BUILD_TYPE=Release ^
     -DCMAKE_TOOLCHAIN_FILE="%PREBUILT%\toolchains\%TOOLCHAIN%" ^
@@ -248,6 +251,7 @@ if not "%OCMEM_KEEP_BUILD%"=="1" if exist "%BUILD_DIR%" rmdir /s /q "%BUILD_DIR%
     -DFETCHCONTENT_SOURCE_DIR_ONNX="%ONNX_SRC%" ^
     -DONNX_CUSTOM_PROTOC_EXECUTABLE="%PROTOC%\bin\protoc.exe" ^
     -DFLATBUFFERS_BUILD_FLATC=OFF ^
+    -Donnxruntime_DISABLE_DEVICE_DISCOVERY=ON ^
     -DPatch_EXECUTABLE="%PATCH_SHIM%" ^
     -DCMAKE_TLS_VERIFY=OFF ^
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5

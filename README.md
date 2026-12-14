@@ -60,6 +60,17 @@ Requirements: Rust 1.92+ (edition 2024; the vendored `ort-sys` requires it). On
 Windows the MSVC toolchain is required because the bundled ONNX Runtime archive
 is MSVC `/MT`.
 
+For a cross build, `__vs_env.cmd <triple>` puts the matching Visual Studio
+environment on the current shell (`vcvarsall x64`/`x86`/`x64_arm64`), and on
+ARM64 also adds Visual Studio's clang to `PATH` with
+`CC_aarch64_pc_windows_msvc=clang` (the `ring` crate needs it). `__01` and
+`__02` call it before each Windows build; you can also run it yourself:
+
+```bat
+call __vs_env.cmd x86_64-pc-windows-msvc
+cargo build --release --target x86_64-pc-windows-msvc
+```
+
 <details>
 <summary>What the default build links, and why there is no DLL</summary>
 
@@ -99,6 +110,11 @@ the musl toolchain's static C++ runtime for musl, and the NDK's `libc++_static`
 need `libc++_shared.so`, and glibc binaries do not link the host's
 `libstdc++.so.6`, so they are not tied to the C++ runtime version of the
 distribution that builds or runs them.
+
+Windows archives are built with `onnxruntime_DISABLE_DEVICE_DISCOVERY=ON`. This
+project only uses the CPU execution provider, so ONNX Runtime's GPU/NPU probing
+would only add probe imports such as `dxgi.dll` to every executable. Disabled,
+only the CPU device is reported.
 
 Three consequences:
 
@@ -202,9 +218,9 @@ ARM64) each. Committing them raw would bloat every clone and exceed GitHub's
 
 | Target | File | Compressed | Unpacked |
 | --- | --- | --- | --- |
-| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 50,252,901 | 992,237,106 |
-| `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,786,808 | 1,086,070,744 |
-| `i686-pc-windows-msvc` | `onnxruntime.lib.7z` | 39,318,795 | 742,901,666 |
+| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 50,059,152 | 990,426,462 |
+| `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,626,408 | 1,084,054,840 |
+| `i686-pc-windows-msvc` | `onnxruntime.lib.7z` | 39,100,514 | 738,021,958 |
 | `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,916,431 | 104,719,358 |
 | `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,197,778 | 105,197,858 |
 | `i686-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,200,695 | 87,784,208 |

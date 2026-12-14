@@ -41,6 +41,9 @@ target:
   Studio is located through `vswhere` with `-all`, because Visual Studio 2026
   reports `isComplete=false` and is invisible to the default query; if that
   finds nothing the script scans `Program Files` for `vcvarsall.bat`.
+  Device discovery is disabled (`-Donnxruntime_DISABLE_DEVICE_DISCOVERY=ON`)
+  because the Rust side only uses the CPU provider; that keeps the GPU/NPU
+  probe libraries (`dxgi`, `d3d12`, `setupapi`) out of the executable.
 - **Linux and Android**: forwards the build to WSL and
   `build-linux.sh <triple>`, which generates a CMake toolchain file for the
   triple (or uses the NDK's `android.toolchain.cmake`), builds

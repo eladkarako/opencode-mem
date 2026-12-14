@@ -26,9 +26,9 @@ limit:
 
 | Target | File | Compressed | Unpacked |
 | --- | --- | --- | --- |
-| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 50,252,901 | 992,237,106 |
-| `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,786,808 | 1,086,070,744 |
-| `i686-pc-windows-msvc` | `onnxruntime.lib.7z` | 39,318,795 | 742,901,666 |
+| `x86_64-pc-windows-msvc` | `onnxruntime.lib.7z` | 50,059,152 | 990,426,462 |
+| `aarch64-pc-windows-msvc` | `onnxruntime.lib.7z` | 52,626,408 | 1,084,054,840 |
+| `i686-pc-windows-msvc` | `onnxruntime.lib.7z` | 39,100,514 | 738,021,958 |
 | `x86_64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,916,431 | 104,719,358 |
 | `aarch64-unknown-linux-gnu` | `libonnxruntime.a.7z` | 9,197,778 | 105,197,858 |
 | `i686-unknown-linux-gnu` | `libonnxruntime.a.7z` | 10,200,695 | 87,784,208 |
@@ -63,6 +63,13 @@ libraries are far larger than the ELF ones because MSVC emits a separate code
 section per template instantiation and does not support `--gc-sections`-style
 section merging as aggressively; that is normal and the linker still discards
 everything unused.
+
+The Windows archives are additionally configured with
+`onnxruntime_DISABLE_DEVICE_DISCOVERY=ON`. This project only ever uses the CPU
+execution provider, and ONNX Runtime's default device discovery probes GPUs and
+NPUs, which links `dxgi.dll` (and its `d3d12`/`setupapi` companions) into the
+executable for no benefit. With discovery disabled only the CPU device is
+reported, and those probe imports disappear.
 
 There is intentionally **no DLL** and no `.so` in these directories. The linker
 copies only the required ORT objects into the executable, so the binary has no

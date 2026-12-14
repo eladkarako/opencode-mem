@@ -15,7 +15,8 @@
 ::
 :: Windows ARM64 additionally needs the ARM64 MSVC tools and a clang on PATH:
 :: the `ring` crate (via rustls) refuses to build for aarch64-pc-windows-msvc
-:: with cl.exe. Visual Studio ships one under VC\Tools\Llvm\x64\bin.
+:: with cl.exe. Visual Studio ships one under VC\Tools\Llvm\x64\bin, and
+:: __vs_env.cmd puts it on PATH together with the target's INCLUDE/LIB.
 ::------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -75,12 +76,15 @@ rustup update
 rustup target add   x86_64-pc-windows-msvc   i686-pc-windows-msvc  aarch64-pc-windows-msvc
 ::------------------ x64: local embeddings, ONNX Runtime linked statically, no DLL.
 title x86_64-pc-windows-msvc
+call "%~dp0__vs_env.cmd" x86_64-pc-windows-msvc
 cargo build  --release  --target   x86_64-pc-windows-msvc
 ::------------------ ARM64: local embeddings too. Needs clang on PATH (see top of file).
 title aarch64-pc-windows-msvc
+call "%~dp0__vs_env.cmd" aarch64-pc-windows-msvc
 cargo build  --release  --target   aarch64-pc-windows-msvc
 ::------------------ 32-bit x86: local embeddings too.
 title i686-pc-windows-msvc
+call "%~dp0__vs_env.cmd" i686-pc-windows-msvc
 cargo build  --release  --target   i686-pc-windows-msvc
 
 

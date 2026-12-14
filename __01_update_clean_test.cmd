@@ -66,6 +66,7 @@ title TESTS - on Windows for Windows
 ::------------------ update toolchains and components (Windows)
 rustup update
 cargo clean
+call "%~dp0__vs_env.cmd" x86_64-pc-windows-msvc
 cargo test --jobs 16 --future-incompat-report --message-format human --verbose --color never --timings --target x86_64-pc-windows-msvc
 set "EXIT_CODE=%ErrorLevel%"
 if ["%EXIT_CODE%"] neq ["0"] ( goto ERROR_TEST )
